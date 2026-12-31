@@ -1,8 +1,10 @@
 """Implementation of the `dokka_multi_module` rule."""
 
 load(":providers.bzl", "DokkaConfigInfo", "DokkaInfo")
+load(":versioning.bzl", "VERSIONING_ATTRS", "publication")
 
 _DOKKA_TOOLCHAIN_TYPE = Label("//dokka:toolchain_type")
+_VERSIONED_ROOT_ENTRIES = ["not-found-version.html", "older", "version.json"]
 _DOKKA_RESERVED_ROOT_ENTRIES = [
     "images",
     "index.html",
@@ -14,7 +16,7 @@ _DOKKA_RESERVED_ROOT_ENTRIES = [
 ]
 _WINDOWS_INVALID_PATH_CHARACTERS = ["<", ">", ":", "\"", "|", "?", "*"]
 
-def _validate_module_path(module_path, label):
+def _validate_module_path(module_path, label, versioned):
     segments = module_path.split("/")
     if (
         not module_path or
@@ -37,7 +39,7 @@ def _validate_module_path(module_path, label):
         )
 
     root_entry = segments[0].lower()
-    if root_entry in _DOKKA_RESERVED_ROOT_ENTRIES:
+    if root_entry in _DOKKA_RESERVED_ROOT_ENTRIES or (versioned and root_entry in _VERSIONED_ROOT_ENTRIES):
         fail(
             (
                 "Dokka target {} has invalid module_path '{}': first segment '{}' is reserved " +
@@ -46,6 +48,7 @@ def _validate_module_path(module_path, label):
         )
 
 def _dokka_multi_module_impl(ctx):
+    versioned = ctx.attr.versioning or bool(ctx.attr.older_versions)
     modules = []
     module_names = {}
     module_paths = {}
@@ -74,7 +77,7 @@ def _dokka_multi_module_impl(ctx):
         module_names[module_name] = target.label
 
         module_path = module.module_path
-        _validate_module_path(module_path, target.label)
+        _validate_module_path(module_path, target.label, versioned)
         if module_path in module_paths:
             fail(
                 "Dokka targets {} and {} both resolve to module path '{}'; set unique module_path values.".format(
@@ -86,6 +89,11 @@ def _dokka_multi_module_impl(ctx):
         module_paths[module_path] = target.label
 
         includes = module.includes.to_list()
+        partial = module.partial_documentation
+        if versioned:
+            partial = getattr(module, "versioned_partial_documentation", None)
+            if not partial:
+                fail("Module {} has no versioned partial. Check versioning_plugins in its toolchain.".format(target.label))
 
         # The generator maps this rules_dokka manifest to Dokka's typed
         # DokkaModuleDescription implementation. The integration test exercises
@@ -94,9 +102,9 @@ def _dokka_multi_module_impl(ctx):
             "includes": [include.path for include in includes],
             "name": module_name,
             "relativePathToOutputDirectory": module_path,
-            "sourceOutputDirectory": module.partial_documentation.path,
+            "sourceOutputDirectory": partial.path,
         })
-        module_outputs.append(module.partial_documentation)
+        module_outputs.append(partial)
         module_includes.extend(includes)
 
     toolchain = ctx.toolchains[_DOKKA_TOOLCHAIN_TYPE].dokka
@@ -114,6 +122,7 @@ def _dokka_multi_module_impl(ctx):
             config.plugin_jars,
         ],
     )
+    release = publication(ctx, toolchain, settings, plugin_jars)
     modules = sorted(
         modules,
         key = lambda module: module["relativePathToOutputDirectory"],
@@ -132,7 +141,7 @@ def _dokka_multi_module_impl(ctx):
             "outputDir": documentation.path,
             "pluginsClasspath": [
                 file.path
-                for file in sorted(plugin_jars.to_list(), key = lambda file: file.path)
+                for file in sorted(release.plugins.to_list(), key = lambda file: file.path)
             ],
             "pluginsConfiguration": [
                 {
@@ -144,7 +153,7 @@ def _dokka_multi_module_impl(ctx):
             ],
             "runnerMode": "rules_dokka_multi_module",
             "sourceSets": [],
-        }),
+        } | release.fields),
     )
 
     arguments = ctx.actions.args()
@@ -155,11 +164,12 @@ def _dokka_multi_module_impl(ctx):
         inputs = depset(
             direct = (
                 [configuration] +
+                release.history +
                 ctx.files.includes +
                 module_outputs +
                 module_includes
             ),
-            transitive = [plugin_jars],
+            transitive = [release.plugins],
         ),
         mnemonic = "DokkaMultiModule",
         outputs = [documentation],
@@ -172,7 +182,7 @@ def _dokka_multi_module_impl(ctx):
         OutputGroupInfo(configuration = depset([configuration])),
     ]
 
-_DOKKA_MULTI_MODULE_ATTRS = {
+_DOKKA_MULTI_MODULE_ATTRS = VERSIONING_ATTRS | {
     "config": attr.label(
         doc = "Optional `dokka_config` overriding the toolchain default.",
         providers = [DokkaConfigInfo],

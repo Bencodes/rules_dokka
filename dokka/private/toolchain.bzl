@@ -20,6 +20,7 @@ def _dokka_toolchain_impl(ctx):
             default_config = ctx.attr.default_config[DokkaConfigInfo],
             generator = ctx.attr.generator[DefaultInfo].files_to_run,
             multi_module_plugins = _runtime_jars(ctx.attr.multi_module_plugins),
+            versioning_plugins = _runtime_jars(ctx.attr.versioning_plugins),
             plugins = {
                 "gfm": _runtime_jars(ctx.attr.gfm_plugins),
                 "html": _runtime_jars(ctx.attr.html_plugins),
@@ -62,6 +63,11 @@ _dokka_toolchain = rule(
             doc = "Runtime jars needed for native multi-module HTML output.",
             providers = [JavaInfo],
         ),
+        "versioning_plugins": attr.label_list(
+            cfg = "exec",
+            doc = "Runtime jars for Dokka's HTML versioning plugin.",
+            providers = [JavaInfo],
+        ),
     },
 )
 
@@ -96,7 +102,8 @@ def dokka_toolchain(
         exec_compatible_with = [],
         target_compatible_with = [],
         target_settings = [],
-        visibility = None):
+        visibility = None,
+        versioning_plugins = []):
     """Defines a Dokka toolchain.
 
     A toolchain registered by a root module takes precedence over the bundled
@@ -114,6 +121,7 @@ def dokka_toolchain(
         target_compatible_with: Target platform constraints.
         target_settings: Config settings that must match this toolchain.
         visibility: Visibility of the public `toolchain` target.
+        versioning_plugins: Java targets forming the optional versioning plugin classpath.
     """
     implementation_name = name + "_implementation"
     _dokka_toolchain(
@@ -124,6 +132,7 @@ def dokka_toolchain(
         html_plugins = html_plugins,
         javadoc_plugins = javadoc_plugins,
         multi_module_plugins = multi_module_plugins,
+        versioning_plugins = versioning_plugins,
         visibility = ["//visibility:private"],
     )
     native.toolchain(

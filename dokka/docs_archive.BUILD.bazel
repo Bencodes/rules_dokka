@@ -1,0 +1,27 @@
+load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+
+# Split the full site into one tree per release before Dokka rewrites the links.
+ROOTS = ["html"] + glob(
+    ["html/older/*"],
+    allow_empty = True,
+    exclude_directories = 0,
+)
+
+[
+    copy_to_directory(
+        name = "release_{}".format(i),
+        srcs = glob(
+            [root + "/**"],
+            allow_empty = False,
+            exclude = [root + "/older/**"],
+        ),
+        root_paths = [root],
+    )
+    for i, root in enumerate(ROOTS)
+]
+
+filegroup(
+    name = "history",
+    srcs = [":release_{}".format(i) for i in range(len(ROOTS))],
+    visibility = ["//visibility:public"],
+)

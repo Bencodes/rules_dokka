@@ -49,6 +49,8 @@ def _dokka_configuration_test_impl(ctx):
         asserts.equals(env, False, configuration["delayTemplateSubstitution"])
         asserts.equals(env, "fixture-module", configuration["moduleName"])
         asserts.equals(env, "1.2.3", configuration["moduleVersion"])
+        asserts.false(env, "olderVersions" in configuration)
+        asserts.false(env, _contains_fragment(configuration["pluginsClasspath"], "versioning-plugin"))
         asserts.equals(env, False, configuration["offlineMode"])
         asserts.equals(env, True, configuration["failOnWarning"])
         asserts.equals(env, False, configuration["suppressObviousFunctions"])
@@ -130,7 +132,7 @@ def _dokka_defaults_test_impl(ctx):
     target = analysistest.target_under_test(env)
     info = target[DokkaInfo]
     write_actions = _actions_with_mnemonic(env, "FileWrite")
-    asserts.equals(env, 2, len(write_actions))
+    asserts.equals(env, 3, len(write_actions))
 
     normal_write = _write_action_for_output(env, "defaults_fixture.dokka.json")
     if normal_write:
@@ -142,6 +144,7 @@ def _dokka_defaults_test_impl(ctx):
         asserts.equals(env, True, configuration["suppressObviousFunctions"])
         asserts.equals(env, False, configuration["suppressInheritedMembers"])
         asserts.false(env, "moduleVersion" in configuration)
+        asserts.false(env, _contains_fragment(configuration["pluginsClasspath"], "versioning-plugin"))
         asserts.true(
             env,
             _contains_fragment(configuration["pluginsClasspath"], "dokka-base"),
@@ -175,6 +178,14 @@ def _dokka_defaults_test_impl(ctx):
             partial_configuration["outputDir"].endswith("defaults_fixture.dokka-partial"),
         )
 
+    versioned = _write_action_for_output(env, "defaults_fixture.dokka-versioned-partial.json")
+    if versioned:
+        manifest = json.decode(versioned.content)
+        asserts.true(env, manifest["delayTemplateSubstitution"])
+        asserts.true(env, _contains_fragment(manifest["pluginsClasspath"], "versioning-plugin"))
+        asserts.false(env, "olderVersions" in manifest)
+        asserts.equals(env, info.versioned_partial_documentation.path, manifest["outputDir"])
+
     asserts.equals(env, "html", info.format)
     asserts.equals(env, "defaults_fixture", info.module_name)
     asserts.equals(env, "tests/fixtures/analysis", info.module_path)
@@ -203,7 +214,7 @@ def _dokka_defaults_test_impl(ctx):
 def _dokka_wasm_test_impl(ctx):
     env = analysistest.begin(ctx)
     write_actions = _actions_with_mnemonic(env, "FileWrite")
-    asserts.equals(env, 2, len(write_actions))
+    asserts.equals(env, 3, len(write_actions))
 
     normal_write = _write_action_for_output(env, "wasm_fixture.dokka.json")
     if normal_write:
@@ -222,6 +233,7 @@ def _dokka_deps_test_impl(ctx):
     for configuration_basename in [
         "deps_fixture.dokka.json",
         "deps_fixture.dokka-partial.json",
+        "deps_fixture.dokka-versioned-partial.json",
     ]:
         write_action = _write_action_for_output(env, configuration_basename)
         if write_action:
@@ -229,7 +241,7 @@ def _dokka_deps_test_impl(ctx):
             classpath = configuration["sourceSets"][0]["classpath"]
             asserts.true(env, _contains_fragment(classpath, "dependency.abi.jar"))
 
-    for mnemonic in ["Dokka", "DokkaPartial"]:
+    for mnemonic in ["Dokka", "DokkaPartial", "DokkaVersionedPartial"]:
         actions = _actions_with_mnemonic(env, mnemonic)
         asserts.equals(env, 1, len(actions))
         if actions:
@@ -437,6 +449,17 @@ def _non_html_module_test_impl(ctx):
     asserts.expect_failure(env, "only accepts HTML `dokka` targets")
     return analysistest.end(env)
 
+def _invalid_versioning_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.expect_failure(env, ctx.attr.message)
+    return analysistest.end(env)
+
+_invalid_versioning_test = analysistest.make(
+    _invalid_versioning_test_impl,
+    attrs = {"message": attr.string(mandatory = True)},
+    expect_failure = True,
+)
+
 _dokka_configuration_test = analysistest.make(_dokka_configuration_test_impl)
 _dokka_defaults_test = analysistest.make(_dokka_defaults_test_impl)
 _dokka_deps_test = analysistest.make(_dokka_deps_test_impl)
@@ -533,6 +556,18 @@ def dokka_test_suite(name):
         name = name + "_non_html_module",
         tags = [name],
         target_under_test = "//tests/fixtures/analysis:non_html_aggregate_fixture",
+    )
+    _invalid_versioning_test(
+        name = name + "_versioned_gfm",
+        message = "Dokka versioning requires HTML output",
+        tags = [name],
+        target_under_test = "//tests/fixtures/analysis:versioned_gfm",
+    )
+    _invalid_versioning_test(
+        name = name + "_missing_version",
+        message = "Dokka versioning requires module_version",
+        tags = [name],
+        target_under_test = "//tests/fixtures/analysis:missing_version",
     )
     native.test_suite(
         name = name,

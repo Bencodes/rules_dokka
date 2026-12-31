@@ -60,6 +60,23 @@ def generated_docs_test_suite(name):
         tags = [name],
     )
 
+    sh_test(
+        name = name + "_versions",
+        srcs = ["versioned_docs_test.sh"],
+        args = [
+            "$(rlocationpath //tests/fixtures/generated_docs:api_v2)",
+            "$(rlocationpath //tests/fixtures/generated_docs:project_v2)",
+            "$(rlocationpath //tests/fixtures/generated_docs:api_v3)",
+        ],
+        data = [
+            "//tests/fixtures/generated_docs:api_v2",
+            "//tests/fixtures/generated_docs:project_v2",
+            "//tests/fixtures/generated_docs:api_v3",
+        ],
+        deps = ["@bazel_tools//tools/bash/runfiles"],
+        tags = [name],
+    )
+
     native.test_suite(
         name = name,
         tags = [name],

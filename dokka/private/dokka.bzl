@@ -3,6 +3,7 @@
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 load(":config.bzl", "validate_documented_visibilities")
 load(":providers.bzl", "DokkaConfigInfo", "DokkaInfo")
+load(":versioning.bzl", "VERSIONING_ATTRS", "publication")
 
 _DOKKA_TOOLCHAIN_TYPE = Label("//dokka:toolchain_type")
 
@@ -88,7 +89,8 @@ def _register_dokka_action(
         classpath,
         plugin_jars,
         mnemonic,
-        progress_message):
+        progress_message,
+        history = []):
     ctx.actions.write(
         output = configuration,
         content = json.encode(configuration_content),
@@ -97,6 +99,7 @@ def _register_dokka_action(
     inputs = depset(
         direct = (
             [configuration] +
+            history +
             ctx.files.includes +
             ctx.files.samples +
             ctx.files.srcs +
@@ -117,6 +120,29 @@ def _register_dokka_action(
         toolchain = _DOKKA_TOOLCHAIN_TYPE,
     )
 
+def _partial(ctx, settings, plugin_jars, classpath, versioned = False):
+    name = ctx.label.name + (".dokka-versioned-partial" if versioned else ".dokka-partial")
+    documentation = ctx.actions.declare_directory(name)
+    configuration = ctx.actions.declare_file(name + ".json")
+    _register_dokka_action(
+        ctx = ctx,
+        configuration = configuration,
+        documentation = documentation,
+        configuration_content = _configuration(
+            ctx,
+            settings,
+            documentation,
+            plugin_jars,
+            classpath,
+            delay_template_substitution = True,
+        ),
+        classpath = classpath,
+        plugin_jars = plugin_jars,
+        mnemonic = "DokkaVersionedPartial" if versioned else "DokkaPartial",
+        progress_message = "Generating partial Dokka documentation for %{label}",
+    )
+    return configuration, documentation
+
 def _dokka_impl(ctx):
     toolchain = ctx.toolchains[_DOKKA_TOOLCHAIN_TYPE].dokka
     config = (
@@ -134,6 +160,7 @@ def _dokka_impl(ctx):
         )
 
     plugin_jars = depset(transitive = [format_plugins, config.plugin_jars])
+    release = publication(ctx, toolchain, settings, plugin_jars, ctx.attr.format)
     classpath = _compile_jars(ctx.attr.deps)
 
     documentation = ctx.actions.declare_directory(ctx.label.name)
@@ -146,41 +173,30 @@ def _dokka_impl(ctx):
             ctx,
             settings,
             documentation,
-            plugin_jars,
+            release.plugins,
             classpath,
-        ),
+        ) | release.fields,
         classpath = classpath,
-        plugin_jars = plugin_jars,
+        plugin_jars = release.plugins,
+        history = release.history,
         mnemonic = "Dokka",
         progress_message = "Generating Dokka documentation for %{label}",
     )
 
     partial_configuration = None
     partial_documentation = None
+    versioned_partial = None
     if ctx.attr.format == "html":
-        partial_documentation = ctx.actions.declare_directory(
-            ctx.label.name + ".dokka-partial",
-        )
-        partial_configuration = ctx.actions.declare_file(
-            ctx.label.name + ".dokka-partial.json",
-        )
-        _register_dokka_action(
-            ctx = ctx,
-            configuration = partial_configuration,
-            documentation = partial_documentation,
-            configuration_content = _configuration(
+        partial_configuration, partial_documentation = _partial(ctx, settings, plugin_jars, classpath)
+        if toolchain.versioning_plugins.to_list():
+            # Only versioned aggregates request the partial with the selector stylesheet.
+            _, versioned_partial = _partial(
                 ctx,
                 settings,
-                partial_documentation,
-                plugin_jars,
+                depset(transitive = [plugin_jars, toolchain.versioning_plugins]),
                 classpath,
-                delay_template_substitution = True,
-            ),
-            classpath = classpath,
-            plugin_jars = plugin_jars,
-            mnemonic = "DokkaPartial",
-            progress_message = "Generating partial Dokka documentation for %{label}",
-        )
+                versioned = True,
+            )
 
     return [
         DefaultInfo(files = depset([documentation])),
@@ -190,6 +206,7 @@ def _dokka_impl(ctx):
             module_name = _module_name(ctx),
             module_path = _module_path(ctx),
             partial_documentation = partial_documentation,
+            versioned_partial_documentation = versioned_partial,
         ),
         OutputGroupInfo(
             configuration = depset([configuration]),
@@ -199,7 +216,7 @@ def _dokka_impl(ctx):
         ),
     ]
 
-_DOKKA_ATTRS = {
+_DOKKA_ATTRS = VERSIONING_ATTRS | {
     "config": attr.label(
         doc = "Optional `dokka_config` overriding the toolchain default.",
         providers = [DokkaConfigInfo],
@@ -225,9 +242,6 @@ _DOKKA_ATTRS = {
             "Optional path for this module in aggregate documentation. " +
             "Defaults to the target's Bazel package path, or its name in the root package."
         ),
-    ),
-    "module_version": attr.string(
-        doc = "Displayed module version.",
     ),
     "samples": attr.label_list(
         allow_files = [".java", ".kt", ".kts"],

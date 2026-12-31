@@ -27,12 +27,15 @@ import java.nio.file.Paths
 object DokkaGeneratorRunner {
     private const val MULTI_MODULE_MODE = "rules_dokka_multi_module"
     private val objectMapper = ObjectMapper()
+    private val versionId = Regex("[A-Za-z0-9][A-Za-z0-9._+-]*")
 
     @JvmStatic
     fun main(args: Array<String>) {
         require(args.size == 1) { "usage: DokkaGeneratorRunner CONFIGURATION" }
 
         val root = objectMapper.readTree(Paths.get(args[0]).toFile()) as ObjectNode
+        val olderVersions = root.remove("olderVersions")
+        olderVersions?.let { configureVersioning(root, it) }
         val configuration =
             if (root.path("runnerMode").asText() == MULTI_MODULE_MODE) {
                 multiModuleConfiguration(root)
@@ -40,6 +43,55 @@ object DokkaGeneratorRunner {
                 standardConfiguration(root)
             }
         DokkaGenerator(configuration, DokkaConsoleLogger()).generate()
+        if (File.separatorChar == '\\' && olderVersions != null && !olderVersions.isEmpty) {
+            normalizeVersionLinks(configuration.outputDir)
+        }
+    }
+
+    private fun configureVersioning(
+        root: ObjectNode,
+        previous: JsonNode,
+    ) {
+        val versions = mutableSetOf<String>()
+        fun checkVersion(version: String) {
+            // Dokka uses version.json values directly as output directory names.
+            require(version.matches(versionId) && !version.endsWith('.')) {
+                "Invalid Dokka version '$version'. Use a single URL-safe path segment."
+            }
+            require(versions.add(version.lowercase())) { "Duplicate Dokka version '$version'" }
+        }
+
+        checkVersion(requiredText(root, "moduleVersion"))
+        val options = objectMapper.createObjectNode()
+        val paths = options.putArray("olderVersions")
+        previous.forEach { entry ->
+            val directory = absolutePath(entry.asText()).toFile()
+            val metadata = directory.resolve("version.json")
+            val index = directory.resolve("index.html")
+            require(
+                metadata.isFile && index.isFile &&
+                    index.useLines { lines -> lines.any { "ReplaceVersionsCommand" in it } },
+            ) { "Expected versioned Dokka HTML in $directory. Regenerate it with versioning enabled." }
+            val version = objectMapper.readTree(metadata).path("version")
+            require(version.isTextual) { "Missing version string in $metadata" }
+            checkVersion(version.asText())
+            paths.add(directory.path)
+        }
+        (root.get("pluginsConfiguration") as ArrayNode).addObject().apply {
+            put("fqPluginName", "org.jetbrains.dokka.versioning.VersioningPlugin")
+            put("serializationFormat", "JSON")
+            put("values", objectMapper.writeValueAsString(options))
+        }
+    }
+
+    // Dokka's version selector uses File.toRelativeString, which emits backslashes on Windows.
+    private fun normalizeVersionLinks(output: File) {
+        val link = Regex("""<a href="[^"]*\\[^"]*"(?= class="[^"]*\bdropdown--option-link\b)""")
+        output.walkTopDown().filter { it.isFile && it.extension == "html" }.forEach { page ->
+            val html = page.readText()
+            val normalized = link.replace(html) { it.value.replace('\\', '/') }
+            if (normalized != html) page.writeText(normalized)
+        }
     }
 
     private fun standardConfiguration(root: ObjectNode): DokkaConfiguration {

@@ -8,6 +8,7 @@ Bzlmod-first Bazel rules for generating Kotlin and Java API documentation with
 - Dokka 2.3.0 with pinned Maven dependencies
 - HTML, GFM, and Javadoc output
 - Native multi-module HTML aggregation
+- An optional version selector for single- and multi-module HTML sites
 - Reusable `dokka_config` policy and plugin profiles
 - Version-matched, in-process Dokka generation
 - Hermetic configuration and declared inputs
@@ -103,8 +104,8 @@ dokka(
 
 A configuration owns analysis, visibility, warning, linking, filtering,
 source-set, and custom-plugin settings. `format`, `module_name`, `module_path`,
-`module_version`, `srcs`, `deps`, `includes`, `samples`, and
-`suppressed_files` remain on each documentation target.
+`module_version`, `versioning`, `older_versions`, `srcs`, `deps`, `includes`,
+`samples`, and `suppressed_files` remain on each documentation target.
 
 Configuration selection is whole-target replacement rather than per-attribute
 merging: a target-level `config` takes precedence when present; otherwise the
@@ -168,6 +169,99 @@ Source-generation settings such as `fail_on_warning`,
 `suppress_inherited_members`, and `suppress_obvious_functions` apply to the
 individual `dokka` module targets instead. Root-level Markdown remains
 target-specific through `includes`.
+
+### Versioned HTML across releases
+
+Use Dokka's version selector to switch between releases on the same API page.
+Keep `module_name` and aggregate `module_path` stable so Dokka can match pages.
+For a multi-module site, configure versioning on `dokka_multi_module`.
+
+On the first release, set `module_version = "1.0.0"` and `versioning = True`
+on the publishing target. This adds `version.json` and the HTML markers Dokka
+needs to update links later. By itself, `module_version` only displays a label.
+
+Archive the entire generated site, including any `older/` subtree. For a root
+target named `docs`, run
+
+```sh
+bazel build //:docs
+COPYFILE_DISABLE=1 tar -czf docs-1.0.0.tar.gz -C bazel-bin/docs .
+shasum -a 256 docs-1.0.0.tar.gz
+```
+
+Publish the archive at an immutable URL. For the next release, pin its exact
+bytes in the consumer's `MODULE.bazel`. The import uses `bazel_lib` to turn
+the extracted files into directory artifacts.
+
+```starlark
+bazel_dep(name = "bazel_lib", version = "3.7.2", dev_dependency = True)
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "previous_docs",
+    add_prefix = "html",
+    build_file = "@rules_dokka//dokka:docs_archive.BUILD.bazel",
+    dev_dependency = True,
+    sha256 = "<sha256 of docs-1.0.0.tar.gz>",
+    urls = ["https://github.com/OWNER/REPO/releases/download/v1.0.0/docs-1.0.0.tar.gz"],
+)
+```
+
+In the current release's `BUILD.bazel`, reference the previous site.
+
+```starlark
+load("@rules_dokka//dokka:defs.bzl", "dokka")
+
+dokka(
+    name = "docs",
+    srcs = glob(["src/**/*.kt"]),
+    module_name = "api",
+    module_version = "2.0.0",
+    older_versions = ["@previous_docs//:history"],
+)
+```
+
+A nonempty `older_versions` enables versioning. Each input directory represents
+one release. The supplied `:history` target splits a complete site into its
+root and one tree per `older/<version>/` entry. Pin just the previous archive
+to keep all earlier versions. Use distinct version IDs and trusted archives
+because the site includes JavaScript from every release.
+
+#### Backfill a release from source
+
+For tags that predate versioning, use `http_archive` in the current
+`MODULE.bazel` to download the tagged sources. Supply the BUILD file from
+the current checkout so the archived project can use today's Dokka toolchain.
+
+```starlark
+http_archive(
+    name = "previous_src",
+    build_file = "//:previous.BUILD.bazel",
+    dev_dependency = True,
+    sha256 = "<sha256 of the source archive>",
+    strip_prefix = "REPO-1.0.0",
+    urls = ["https://github.com/OWNER/REPO/archive/refs/tags/v1.0.0.tar.gz"],
+)
+```
+
+```starlark
+# previous.BUILD.bazel
+load("@rules_dokka//dokka:defs.bzl", "dokka")
+
+dokka(
+    name = "docs",
+    srcs = glob(["src/**/*.kt"]),
+    module_name = "api",
+    module_version = "1.0.0",
+    versioning = True,
+    visibility = ["//visibility:public"],
+)
+```
+
+Use `older_versions = ["@previous_src//:docs"]` on the current target.
+The archived `MODULE.bazel` is ignored. Adjust the source glob for the
+tag's layout and supply any required analysis dependencies through `deps`.
 
 ### Common options
 
@@ -296,6 +390,8 @@ dokka_toolchain(
 Provide `gfm_plugins` and `javadoc_plugins` too if targets select those formats.
 Provide `multi_module_plugins` to use `dokka_multi_module`; the all-modules
 artifact contributes its templating and Markdown dependencies transitively.
+For versioned HTML, supply `versioning_plugins` with the Java target for
+`org.jetbrains.dokka:versioning-plugin` matching your Dokka release.
 The generator must be built against the same Dokka release used by the
 toolchain because it invokes Dokka's generator API directly.
 For reproducible builds, pin the custom Maven installation with a

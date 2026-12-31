@@ -2,6 +2,8 @@ load("//dokka:defs.bzl", "dokka_config", "dokka_toolchain")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files(["docs_archive.BUILD.bazel"])
+
 toolchain_type(name = "toolchain_type")
 
 dokka_config(
@@ -34,5 +36,8 @@ dokka_toolchain(
     ],
     multi_module_plugins = [
         "@rules_dokka_dependencies//:org_jetbrains_dokka_all_modules_page_plugin",
+    ],
+    versioning_plugins = [
+        "@rules_dokka_dependencies//:org_jetbrains_dokka_versioning_plugin",
     ],
 )
