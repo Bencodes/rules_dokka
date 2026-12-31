@@ -16,6 +16,7 @@ DokkaInfo = provider(
         "module_name": "The displayed module name.",
         "module_path": "The resolved path used in multi-module output.",
         "partial_documentation": "The delayed-template documentation tree, or None.",
+        "versioned_partial_documentation": "Partial HTML with the version selector stylesheet, or None.",
     },
 )
 
@@ -26,5 +27,6 @@ DokkaToolchainInfo = provider(
         "generator": "FilesToRunProvider for the version-matched Dokka generator.",
         "multi_module_plugins": "Runtime jars needed for native HTML aggregation.",
         "plugins": "Dictionary mapping output formats to plugin jar depsets.",
+        "versioning_plugins": "Optional runtime jars for versioned HTML publications.",
     },
 )

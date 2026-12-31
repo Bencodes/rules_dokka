@@ -1,5 +1,5 @@
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
-load("//dokka:defs.bzl", "dokka", "dokka_config")
+load("//dokka:defs.bzl", "dokka", "dokka_config", "dokka_multi_module")
 load("//tests/fixtures:common.bzl", "FIXTURE_TAGS")
 
 package(default_visibility = ["//tests:__subpackages__"])
@@ -79,5 +79,69 @@ copy_to_directory(
     name = "expected_gfm_markdown",
     srcs = glob(["expected/gfm_docs/**/*.md"]),
     root_paths = ["tests/fixtures/generated_docs/expected/gfm_docs"],
+    tags = FIXTURE_TAGS,
+)
+
+dokka(
+    name = "api_v1",
+    srcs = ["Main.kt"],
+    config = ":config",
+    module_name = "api",
+    module_version = "1.0",
+    tags = FIXTURE_TAGS,
+    versioning = True,
+)
+
+dokka(
+    name = "api_v2",
+    srcs = [
+        "Bar.kt",
+        "Main.kt",
+    ],
+    config = ":config",
+    module_name = "api",
+    module_version = "2.0",
+    older_versions = [":api_v1"],
+    tags = FIXTURE_TAGS,
+)
+
+dokka_multi_module(
+    name = "project_v1",
+    module_version = "1.0",
+    modules = [":api_docs"],
+    tags = FIXTURE_TAGS,
+    title = "Project API",
+    versioning = True,
+)
+
+dokka_multi_module(
+    name = "project_v2",
+    config = ":publication_config",
+    module_version = "2.0",
+    modules = [
+        ":api_docs",
+        ":data_docs",
+    ],
+    older_versions = [":project_v1"],
+    tags = FIXTURE_TAGS,
+    title = "Project API",
+)
+
+filegroup(
+    name = "api_history",
+    srcs = [
+        ":api_v1",
+        ":api_v2",
+    ],
+    tags = FIXTURE_TAGS,
+)
+
+dokka(
+    name = "api_v3",
+    srcs = ["Main.kt"],
+    config = ":config",
+    module_name = "api",
+    module_version = "3.0",
+    older_versions = [":api_history"],
     tags = FIXTURE_TAGS,
 )

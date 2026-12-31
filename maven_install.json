@@ -10,6 +10,7 @@
     "org.jetbrains.dokka:gfm-plugin": -1849427771,
     "org.jetbrains.dokka:javadoc-plugin": -1047284259,
     "org.jetbrains.dokka:kotlin-as-java-plugin": -1292177396,
+    "org.jetbrains.dokka:versioning-plugin": -2016830349,
     "org.jetbrains.kotlinx:kotlinx-html-jvm": 1658313972,
     "repositories": -1949687017
   },
@@ -19,6 +20,9 @@
     "com.fasterxml.jackson.core:jackson-databind": 472908527,
     "com.fasterxml.jackson.module:jackson-module-kotlin": -555277698,
     "com.soywiz.korlibs.korte:korte-jvm": 921273401,
+    "org.apache.commons:commons-lang3": -889837011,
+    "org.apache.maven:maven-artifact": 824817881,
+    "org.codehaus.plexus:plexus-utils": -2106813517,
     "org.freemarker:freemarker": -235099830,
     "org.jetbrains.dokka:all-modules-page-plugin": -611246335,
     "org.jetbrains.dokka:analysis-kotlin-symbols": 1083237105,
@@ -29,6 +33,7 @@
     "org.jetbrains.dokka:javadoc-plugin": 348983471,
     "org.jetbrains.dokka:kotlin-as-java-plugin": -186137609,
     "org.jetbrains.dokka:templating-plugin": 864421470,
+    "org.jetbrains.dokka:versioning-plugin": -1096892355,
     "org.jetbrains.kotlin:kotlin-reflect": 1942089702,
     "org.jetbrains.kotlin:kotlin-stdlib": 226257048,
     "org.jetbrains.kotlin:kotlin-stdlib-common": 1014602954,
@@ -73,6 +78,24 @@
         "jar": "b9b983817a80dbb5f9b599b508616115c1e8e1e3f1fccc301695f4530792690f"
       },
       "version": "4.0.10"
+    },
+    "org.apache.commons:commons-lang3": {
+      "shasums": {
+        "jar": "dac807f65b07698ff39b1b07bfef3d87ae3fd46d91bbf8a2bc02b2a831616f68"
+      },
+      "version": "3.8.1"
+    },
+    "org.apache.maven:maven-artifact": {
+      "shasums": {
+        "jar": "91172bc294d6eab02fc9f45f4ea01fd0e418962d128cf489abea7b6957d988ee"
+      },
+      "version": "3.8.5"
+    },
+    "org.codehaus.plexus:plexus-utils": {
+      "shasums": {
+        "jar": "76d174792540e2775af94d03d10fb2d3c776e2cd0ac0ebf427d3e570072bb9ce"
+      },
+      "version": "3.3.0"
     },
     "org.freemarker:freemarker": {
       "shasums": {
@@ -131,6 +154,12 @@
     "org.jetbrains.dokka:templating-plugin": {
       "shasums": {
         "jar": "a081779cde78ac0770a55dc868ff03e683dabbc58c4f21603dbb52f2093ef375"
+      },
+      "version": "2.3.0"
+    },
+    "org.jetbrains.dokka:versioning-plugin": {
+      "shasums": {
+        "jar": "7b111b5ca048439e79a00dc9066df445d794b228901cd5a5f1a7c8edae0d8a8b"
       },
       "version": "2.3.0"
     },
@@ -209,6 +238,10 @@
       "org.jetbrains.kotlin:kotlin-stdlib-common",
       "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
     ],
+    "org.apache.maven:maven-artifact": [
+      "org.apache.commons:commons-lang3",
+      "org.codehaus.plexus:plexus-utils"
+    ],
     "org.jetbrains.dokka:all-modules-page-plugin": [
       "org.jetbrains.dokka:analysis-markdown",
       "org.jetbrains.dokka:dokka-base",
@@ -257,6 +290,16 @@
       "org.jetbrains.kotlin:kotlin-stdlib",
       "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm",
       "org.jsoup:jsoup"
+    ],
+    "org.jetbrains.dokka:versioning-plugin": [
+      "com.fasterxml.jackson.module:jackson-module-kotlin",
+      "org.apache.maven:maven-artifact",
+      "org.jetbrains.dokka:dokka-base",
+      "org.jetbrains.dokka:templating-plugin",
+      "org.jetbrains.kotlin:kotlin-reflect",
+      "org.jetbrains.kotlin:kotlin-stdlib",
+      "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm",
+      "org.jetbrains.kotlinx:kotlinx-html-jvm"
     ],
     "org.jetbrains.kotlin:kotlin-reflect": [
       "org.jetbrains.kotlin:kotlin-stdlib"
@@ -336,6 +379,45 @@
       "korlibs.template.dynamic",
       "korlibs.template.internal",
       "korlibs.template.util"
+    ],
+    "org.apache.commons:commons-lang3": [
+      "org.apache.commons.lang3",
+      "org.apache.commons.lang3.arch",
+      "org.apache.commons.lang3.builder",
+      "org.apache.commons.lang3.concurrent",
+      "org.apache.commons.lang3.event",
+      "org.apache.commons.lang3.exception",
+      "org.apache.commons.lang3.math",
+      "org.apache.commons.lang3.mutable",
+      "org.apache.commons.lang3.reflect",
+      "org.apache.commons.lang3.text",
+      "org.apache.commons.lang3.text.translate",
+      "org.apache.commons.lang3.time",
+      "org.apache.commons.lang3.tuple"
+    ],
+    "org.apache.maven:maven-artifact": [
+      "org.apache.maven.artifact",
+      "org.apache.maven.artifact.handler",
+      "org.apache.maven.artifact.metadata",
+      "org.apache.maven.artifact.repository",
+      "org.apache.maven.artifact.repository.layout",
+      "org.apache.maven.artifact.repository.metadata",
+      "org.apache.maven.artifact.resolver",
+      "org.apache.maven.artifact.resolver.filter",
+      "org.apache.maven.artifact.versioning",
+      "org.apache.maven.repository",
+      "org.apache.maven.repository.legacy.metadata"
+    ],
+    "org.codehaus.plexus:plexus-utils": [
+      "org.codehaus.plexus.util",
+      "org.codehaus.plexus.util.cli",
+      "org.codehaus.plexus.util.cli.shell",
+      "org.codehaus.plexus.util.dag",
+      "org.codehaus.plexus.util.introspection",
+      "org.codehaus.plexus.util.io",
+      "org.codehaus.plexus.util.reflection",
+      "org.codehaus.plexus.util.xml",
+      "org.codehaus.plexus.util.xml.pull"
     ],
     "org.freemarker:freemarker": [
       "freemarker.cache",
@@ -2222,6 +2304,9 @@
       "org.jetbrains.dokka.templates",
       "templates"
     ],
+    "org.jetbrains.dokka:versioning-plugin": [
+      "org.jetbrains.dokka.versioning"
+    ],
     "org.jetbrains.kotlin:kotlin-reflect": [
       "kotlin.reflect.full",
       "kotlin.reflect.jvm",
@@ -2404,6 +2489,9 @@
       "com.fasterxml.jackson.core:jackson-databind",
       "com.fasterxml.jackson.module:jackson-module-kotlin",
       "com.soywiz.korlibs.korte:korte-jvm",
+      "org.apache.commons:commons-lang3",
+      "org.apache.maven:maven-artifact",
+      "org.codehaus.plexus:plexus-utils",
       "org.freemarker:freemarker",
       "org.jetbrains.dokka:all-modules-page-plugin",
       "org.jetbrains.dokka:analysis-kotlin-symbols",
@@ -2414,6 +2502,7 @@
       "org.jetbrains.dokka:javadoc-plugin",
       "org.jetbrains.dokka:kotlin-as-java-plugin",
       "org.jetbrains.dokka:templating-plugin",
+      "org.jetbrains.dokka:versioning-plugin",
       "org.jetbrains.kotlin:kotlin-reflect",
       "org.jetbrains.kotlin:kotlin-stdlib",
       "org.jetbrains.kotlin:kotlin-stdlib-common",
@@ -2547,6 +2636,11 @@
     "org.jetbrains.dokka:templating-plugin": {
       "org.jetbrains.dokka.plugability.DokkaPlugin": [
         "org.jetbrains.dokka.templates.TemplatingPlugin"
+      ]
+    },
+    "org.jetbrains.dokka:versioning-plugin": {
+      "org.jetbrains.dokka.plugability.DokkaPlugin": [
+        "org.jetbrains.dokka.versioning.VersioningPlugin"
       ]
     },
     "org.jetbrains.kotlin:kotlin-reflect": {

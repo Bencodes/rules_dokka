@@ -196,6 +196,22 @@ dokka_multi_module(
 )
 
 dokka(
+    name = "versioned_gfm",
+    srcs = ["Fixture.kt"],
+    format = "gfm",
+    module_version = "1.0",
+    tags = FIXTURE_TAGS,
+    versioning = True,
+)
+
+dokka_multi_module(
+    name = "missing_version",
+    modules = [":module_api_fixture"],
+    older_versions = [":multi_module_fixture"],
+    tags = FIXTURE_TAGS,
+)
+
+dokka(
     name = "configured_fixture",
     srcs = ["Fixture.kt"],
     config = ":shared_config",
